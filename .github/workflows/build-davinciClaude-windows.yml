@@ -5,6 +5,11 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publier les releases (décocher pour un build de test)"
+        type: boolean
+        default: true
 
 permissions:
   id-token: write
@@ -40,25 +45,15 @@ jobs:
         shell: pwsh
 
       - name: Build EXE Installer
-        uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
+        # Signature pendant la compilation (SignTool d'Inno) : le .tmp lancé par l'installeur est signé aussi
+        uses: ./.github/actions/inno-build
         with:
-          path: davinciClaudeInstaller.iss
-          options: /DAppVer=${{ env.PRODUCT_VERSION }}.${{ github.run_number }}
-
-      # Signer l'installeur final .EXE avec Artifact Signing
-      - name: Sign EXE Installer
-        # Signature Azure liée à main (identité fédérée) : les branches de test sortent un .exe non signé
-        if: github.ref == 'refs/heads/main'
-        uses: azure/artifact-signing-action@v1
-        with:
+          iss: davinciClaudeInstaller.iss
+          app-version: ${{ env.PRODUCT_VERSION }}.${{ github.run_number }}
+          sign: ${{ github.ref == 'refs/heads/main' }}
           endpoint: ${{ secrets.AZURE_TRUST_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ secrets.AZURE_TRUST_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ secrets.AZURE_TRUST_SIGNING_PROFILE }}
-          files-folder: 'Output'
-          files-folder-filter: 'exe'
-          file-digest: 'SHA256'
-          timestamp-rfc3161: 'http://timestamp.acs.microsoft.com'
-          timestamp-digest: 'SHA256'
+          account: ${{ secrets.AZURE_TRUST_SIGNING_ACCOUNT }}
+          profile: ${{ secrets.AZURE_TRUST_SIGNING_PROFILE }}
 
       - name: Upload EXE Installer
         uses: actions/upload-artifact@v4
@@ -68,7 +63,7 @@ jobs:
 
       - name: Update Latest Release (Lien Stable)
         uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
         with:
           tag_name: ${{ env.STABLE_TAG }}
           name: davinciClaude — Latest Stable (Windows)
@@ -79,7 +74,7 @@ jobs:
 
       - name: Create Versioned Release (Historique)
         uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
         with:
           tag_name: davinciclaude-v${{ env.PRODUCT_VERSION }}.${{ github.run_number }}-win
           name: davinciClaude v${{ env.PRODUCT_VERSION }}.${{ github.run_number }} (Windows)

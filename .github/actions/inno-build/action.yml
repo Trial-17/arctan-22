@@ -1,0 +1,65 @@
+# Compile un installeur Inno Setup et, si sign=true, le signe avec Azure Artifact Signing
+# PENDANT la compilation (directive SignTool d'Inno) : Setup.exe, mais aussi la copie
+# temporaire Setup.tmp que l'installeur lance et le désinstalleur. Signer le .exe après coup
+# laisse ces copies non signées : Smart App Control (erreur 4551) et Controlled Folder Access
+# les bloquent. Nécessite un azure/login préalable (le dlib s'authentifie via Azure CLI).
+name: Inno Setup build (signé)
+inputs:
+  iss:
+    description: Script .iss à compiler
+    required: true
+  app-version:
+    description: Version passée à ISCC (/DAppVer)
+    required: true
+  sign:
+    description: "true pour signer (main uniquement : identité fédérée Azure)"
+    default: "false"
+  endpoint:
+    default: ""
+  account:
+    default: ""
+  profile:
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Compile (et signe) l'installeur
+      shell: pwsh
+      env:
+        TS_ENDPOINT: ${{ inputs.endpoint }}
+        TS_ACCOUNT: ${{ inputs.account }}
+        TS_PROFILE: ${{ inputs.profile }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        if (-not (Test-Path $iscc)) {
+          choco install innosetup -y --no-progress | Out-Host
+        }
+        $isccArgs = @("/DAppVer=${{ inputs.app-version }}")
+
+        if ('${{ inputs.sign }}' -eq 'true') {
+          # Client Trusted Signing (Azure.CodeSigning.Dlib.dll) pour signtool
+          $ts = Join-Path $env:RUNNER_TEMP 'trusted-signing'
+          nuget install Microsoft.Trusted.Signing.Client -Version 1.0.95 -x -OutputDirectory $ts -NonInteractive | Out-Host
+          $dlib = Join-Path $ts 'Microsoft.Trusted.Signing.Client\bin\x64\Azure.CodeSigning.Dlib.dll'
+          if (-not (Test-Path $dlib)) { throw "Azure.CodeSigning.Dlib.dll introuvable" }
+
+          $meta = Join-Path $ts 'metadata.json'
+          @{ Endpoint = $env:TS_ENDPOINT; CodeSigningAccountName = $env:TS_ACCOUNT; CertificateProfileName = $env:TS_PROFILE } |
+            ConvertTo-Json | Set-Content -Path $meta -Encoding utf8
+
+          # signtool x64 du SDK le plus récent
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Where-Object { $_.Directory.Parent.Name -match '^\d+(\.\d+)+$' } |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          if (-not $signtool) { throw "signtool.exe introuvable" }
+          Write-Host "signtool : $($signtool.FullName)"
+
+          # $q = guillemet, $f = fichier à signer (syntaxe ISCC /S)
+          $cmd = "`$q$($signtool.FullName)`$q sign /v /fd SHA256 /tr http://timestamp.acs.microsoft.com /td SHA256 /dlib `$q$dlib`$q /dmdf `$q$meta`$q `$f"
+          $isccArgs += "/DSIGN"
+          $isccArgs += "/Sazsign=$cmd"
+        }
+
+        & $iscc @isccArgs "${{ inputs.iss }}"
+        if ($LASTEXITCODE -ne 0) { throw "ISCC a échoué ($LASTEXITCODE)" }

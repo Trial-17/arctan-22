@@ -32,6 +32,12 @@ end;
 
 
 [Setup]
+#ifdef SIGN
+; Signature Azure pendant la compilation (workflow : ISCC /DSIGN /Sazsign=...) :
+; Setup.exe, sa copie temporaire .tmp et le désinstalleur sont tous signés.
+SignTool=azsign
+SignedUninstaller=yes
+#endif
 AppId={{C88C9B80-923B-4780-B42A-2D444A76BECF}
 AppName={#AppName}
 AppVersion={#AppVer}
