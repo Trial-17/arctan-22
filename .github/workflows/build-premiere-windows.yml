@@ -16,6 +16,8 @@ permissions:
   contents: write
 
 env:
+  # Jeton d'écriture sur premierecopilot/premierecopilot (releases publiques pour les IA). Absent : rien n'est copié.
+  MIRROR_TOKEN: ${{ secrets.PREMIERECOPILOT_RELEASE_TOKEN }}
   PRODUCT_VERSION: "3.0" # Changez ici pour passer à la v2.0, etc.
   STABLE_TAG: "premiere-win-latest"
   UPDATE_LATEST: "true" # Mettre à "false" pour ne pas écraser le 'latest'
@@ -90,6 +92,18 @@ jobs:
           make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Copier sur premierecopilot/premierecopilot (lien public des IA)
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main' && env.UPDATE_LATEST == 'true' && (github.event_name == 'push' || inputs.publish) && env.MIRROR_TOKEN != ''
+        with:
+          repository: premierecopilot/premierecopilot
+          token: ${{ env.MIRROR_TOKEN }}
+          tag_name: ${{ env.STABLE_TAG }}
+          name: ${{ env.STABLE_TAG }}
+          files: |
+            Output/PremiereCopilot-Setup.exe
+          make_latest: false
 
       - name: Create Versioned Release (Historique)
         uses: softprops/action-gh-release@v2

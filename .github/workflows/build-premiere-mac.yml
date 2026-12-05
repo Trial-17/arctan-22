@@ -11,6 +11,8 @@ permissions:
   contents: write
 
 env:
+  # Jeton d'écriture sur premierecopilot/premierecopilot (releases publiques pour les IA). Absent : rien n'est copié.
+  MIRROR_TOKEN: ${{ secrets.PREMIERECOPILOT_RELEASE_TOKEN }}
   PRODUCT_VERSION: "3.0"
   STABLE_TAG: "premiere-mac-latest"
   UPDATE_LATEST: "true" # Mettre à "false" pour ne pas écraser le 'latest'
@@ -118,6 +120,37 @@ jobs:
           make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Copier sur premierecopilot/premierecopilot (lien public des IA)
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main' && env.UPDATE_LATEST == 'true' && env.MIRROR_TOKEN != ''
+        with:
+          repository: premierecopilot/premierecopilot
+          token: ${{ env.MIRROR_TOKEN }}
+          tag_name: ${{ env.STABLE_TAG }}
+          name: ${{ env.STABLE_TAG }}
+          files: |
+            build/PremiereCopilot-Installer-Mac.pkg
+            build/PremiereCopilot-Installer-Mac-ARM.pkg
+            build/PremiereCopilot-Installer-Mac-Intel.pkg
+          make_latest: false
+
+      - name: Panneau seul en zip (installation sans installeur, Mac et Windows)
+        if: github.ref == 'refs/heads/main' && env.MIRROR_TOKEN != ''
+        run: cd build/pkg_root && zip -qr ../PremiereCopilot-Panel.zip PremiereGPTBeta
+
+      - name: Publier le panneau zip sur premierecopilot/premierecopilot
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main' && env.MIRROR_TOKEN != ''
+        with:
+          repository: premierecopilot/premierecopilot
+          token: ${{ env.MIRROR_TOKEN }}
+          tag_name: premiere-panel-latest
+          name: premiere-panel-latest
+          files: |
+            build/PremiereCopilot-Panel.zip
+            frontend/PremiereGPTBeta.zxp
+          make_latest: false
 
       - name: Create Versioned Release (Historique)
         uses: softprops/action-gh-release@v2

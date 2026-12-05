@@ -11,6 +11,8 @@ permissions:
   contents: write
 
 env:
+  # Jeton d'écriture sur premierecopilot/premierecopilot (releases publiques pour les IA). Absent : rien n'est copié.
+  MIRROR_TOKEN: ${{ secrets.PREMIERECOPILOT_RELEASE_TOKEN }}
   PRODUCT_VERSION: "2.0"
   STABLE_TAG: "davinciclaude-mac-latest"
   UPDATE_LATEST: "true" # Mettre à "false" pour ne pas écraser le 'latest'
@@ -109,6 +111,20 @@ jobs:
           make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Copier sur premierecopilot/premierecopilot (lien public des IA)
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main' && env.UPDATE_LATEST == 'true' && env.MIRROR_TOKEN != ''
+        with:
+          repository: premierecopilot/premierecopilot
+          token: ${{ env.MIRROR_TOKEN }}
+          tag_name: ${{ env.STABLE_TAG }}
+          name: ${{ env.STABLE_TAG }}
+          files: |
+            build/davinciClaude-Installer-Mac.pkg
+            build/davinciClaude-Installer-Mac-ARM.pkg
+            build/davinciClaude-Installer-Mac-Intel.pkg
+          make_latest: false
 
       - name: Create Versioned Release (Historique)
         uses: softprops/action-gh-release@v2
