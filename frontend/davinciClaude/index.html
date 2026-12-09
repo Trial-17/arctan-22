@@ -4,6 +4,9 @@
 <head>
     <meta charset="utf-8">
     <title>davinciClaude Loader</title>
+    <!-- Vérification de signature du bundle OTA (audit sécu 09/12/2026) -->
+    <script src="./js/nacl.min.js"></script>
+    <script src="./js/ota-loader.js"></script>
 
     <!-- Inclusion des fonctions basiques portées de JSX à Electron -->
     <script src="./library_davinci.js"></script>
@@ -129,9 +132,8 @@
         async function injectRemoteApp() {
             try {
                 // 1. Téléchargement
-                const response = await fetch(LOADER_URL);
-                if (!response.ok) throw new Error("HTTP Error: " + response.status);
-                const bundle = await response.json();
+// Bundle signé par la CI, vérifié (ota-loader.js) ; sinon le dernier vérifié.
+                const bundle = await PGPTOta.load(LOADER_URL, "davinci");
 
                 if (!bundle.js || !bundle.html) throw new Error("Bundle incomplet.");
 

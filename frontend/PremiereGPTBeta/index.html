@@ -6,6 +6,9 @@
     <title>Premiere Copilot Loader</title>
 
     <script src="./lib/CSInterface.js"></script>
+    <!-- Vérification de signature du bundle OTA (audit sécu 09/12/2026) -->
+    <script src="./lib/nacl.min.js"></script>
+    <script src="./lib/ota-loader.js"></script>
 
     <script>
         var isNS = (navigator.appName == "Netscape") ? 1 : 0;
@@ -128,9 +131,8 @@
         async function injectRemoteApp() {
             if (appInjected) return;
             try {
-                const response = await fetch(LOADER_URL);
-                if (!response.ok) throw new Error("HTTP Error: " + response.status);
-                const bundle = await response.json();
+// Bundle signé par la CI, vérifié (ota-loader.js) ; sinon le dernier vérifié.
+                const bundle = await PGPTOta.load(LOADER_URL, "premiere");
 
                 if (!bundle.js || !bundle.html) throw new Error("Bundle incomplet.");
 
