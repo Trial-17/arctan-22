@@ -98,6 +98,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ github.ref == 'refs/heads/main' && '1' || '' }} # la signature Azure ne marche que sur main
         run: |
           gh release download $env:STABLE_TAG --repo $env:GITHUB_REPOSITORY --pattern davinciClaude-Setup.exe --dir previous
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

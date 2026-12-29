@@ -133,6 +133,11 @@ if (mac) await step("signature et architectures", () => {
     assert.equal(run("stat", ["-f", "%Su", folder]).trim(), "root");
     return archs;
 });
+if (env.SIGNED) await step("signature Windows", () => {
+    for (const file of [installer, exe, join(env.ProgramFiles, "DavinciClaude", "unins000.exe")]) {
+        assert.equal(run("pwsh", ["-NoProfile", "-Command", `(Get-AuthenticodeSignature -LiteralPath '${file}').Status`]).trim(), "Valid", file);
+    }
+});
 let say = await open();
 await use(say);
 await step("réinstaller pendant qu'elle est ouverte", async () => {
