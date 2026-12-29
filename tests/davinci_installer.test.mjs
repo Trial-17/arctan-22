@@ -4,7 +4,7 @@
 // l'installation de la machine et la retire à la fin : à réserver aux machines de test.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { arch, homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as nap } from "node:timers/promises";
@@ -132,6 +132,11 @@ if (mac) await step("signature et architectures", () => {
     assert.match(archs, /arm64/);
     assert.equal(run("stat", ["-f", "%Su", folder]).trim(), "root");
     return archs;
+});
+if (mac) await step("dossier de scripts du Resolve de l'App Store", () => {
+    const file = "/Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Scripts/Utility/essai.txt";
+    writeFileSync(file, "x"); // sans mot de passe, comme l'application
+    unlinkSync(file);
 });
 if (env.SIGNED) await step("signature Windows", () => {
     for (const file of [installer, exe, join(env.ProgramFiles, "DavinciClaude", "unins000.exe")]) {

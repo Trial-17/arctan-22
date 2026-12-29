@@ -36,6 +36,16 @@ echo "🔐 Correction des permissions..."
 chown -R "$CONSOLE_USER" "$BASE_PATH"
 chmod -R u+rwX "$BASE_PATH"
 
+# Dossier commun des scripts : le seul que lit le Resolve de l'App Store. L'application y pose le sien,
+# sans mot de passe, donc il appartient à l'utilisateur. Déjà là (Resolve du site) : on n'y touche pas.
+FUSION="/Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion"
+SCRIPTS="$FUSION/Scripts/Utility"
+if [ ! -d "$SCRIPTS" ]; then
+    mkdir -p "$SCRIPTS"
+    chown "$CONSOLE_USER" "$FUSION" "$FUSION/Scripts" "$SCRIPTS"
+    chmod 755 "$FUSION" "$FUSION/Scripts" "$SCRIPTS"
+fi
+
 echo "✅ Structure et fichiers prêts dans : $BASE_PATH"
 
 exit 0
