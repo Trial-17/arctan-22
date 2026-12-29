@@ -8,6 +8,11 @@ on:
     branches: [ main ]
   workflow_dispatch:
     inputs:
+      runner:
+        description: "Machine de fabrication (l'application est universelle : Apple ou Intel, même résultat)"
+        type: choice
+        options: [macos-26, macos-15-intel, macos-15]
+        default: macos-26
       publish:
         description: "Publier les releases (décocher pour un build de test)"
         type: boolean
@@ -24,7 +29,7 @@ env:
 
 jobs:
   build-macos:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
 
     steps:
       - name: Checkout repository
