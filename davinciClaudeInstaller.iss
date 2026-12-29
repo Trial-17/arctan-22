@@ -19,6 +19,18 @@
 #endif
 
 [Code]
+// Ferme l'application avant la mise à jour. Pas CloseApplications : Windows échoue à la fermer (mesuré), et
+// ce réglage fermerait aussi tout autre programme qui tient un de nos fichiers, Resolve compris.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  if Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM DavinciClaude.exe', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+    Sleep(1000);
+  Result := '';
+end;
+
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   PluginsDir: String;
@@ -35,7 +47,7 @@ begin
     if DirExists(PluginsDir + '\DavinciGPT') then
       DelTree(PluginsDir + '\DavinciGPT', True, True, True);
 
-    // Application : dossier propre à chaque version. Celle qui tourne est déjà fermée (CloseApplications).
+    // Application : dossier propre à chaque version.
     DelTree(ExpandConstant('{#DesktopApp}'), True, True, True);
   end;
 end;
@@ -82,8 +94,7 @@ SolidCompression=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-CloseApplications=force
-RestartApplications=no
+CloseApplications=no
 
 
 [Languages]

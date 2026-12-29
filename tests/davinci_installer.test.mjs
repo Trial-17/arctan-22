@@ -78,6 +78,7 @@ function answering(dir) {
 
 async function use(say) {
     await step("la fenêtre est bien celle de l'application", async () => {
+        await until(() => say("return document.title"), 20, "page de l'application");
         const seen = await say("return { app: window.__RESOLVE_APP__, node: typeof require, title: document.title, arch: process.arch, electron: process.versions.electron, agent: navigator.userAgent }");
         assert.equal(seen.app, true);
         assert.equal(seen.node, "function");
