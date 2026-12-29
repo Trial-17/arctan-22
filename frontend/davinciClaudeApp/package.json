@@ -1,0 +1,9 @@
+{
+  "name": "davinciclaude-app-build",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "devDependencies": {
+    "@electron/packager": "20.3.1"
+  }
+}

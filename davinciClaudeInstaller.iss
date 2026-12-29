@@ -9,6 +9,14 @@
 #define SiteUrl "https://www.davinciclaude.com"
 #define DocsUrl "https://docs.premierecopilot.com/getting-started/introduction"
 #define Assets "installer_assets\davinci"
+; L'application, pour Resolve gratuit qui ne charge pas les plugins. {app} reste le dossier du plugin :
+; c'est ce que les installations déjà faites ont enregistré.
+#define DesktopApp "{autopf}\DavinciClaude\app"
+#ifdef SIGN
+  #define Signed "signonce"
+#else
+  #define Signed ""
+#endif
 
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -26,6 +34,9 @@ begin
     // Supprime l'ancien plugin DavinciGPT (migration vers davinciClaude)
     if DirExists(PluginsDir + '\DavinciGPT') then
       DelTree(PluginsDir + '\DavinciGPT', True, True, True);
+
+    // Application : dossier propre à chaque version. Celle qui tourne est déjà fermée (CloseApplications).
+    DelTree(ExpandConstant('{#DesktopApp}'), True, True, True);
   end;
 end;
 
@@ -68,7 +79,11 @@ OutputDir=Output
 OutputBaseFilename=davinciClaude-Setup
 Compression=lzma2
 SolidCompression=yes
+ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+CloseApplications=force
+RestartApplications=no
 
 
 [Languages]
@@ -99,31 +114,55 @@ ja.FinishedHeadingLabel=[name] の準備ができました
 ko.FinishedHeadingLabel=[name] 준비 완료
 
 ; Menus Resolve laissés en anglais : ce sont les libellés de l'interface par défaut.
-en.FinishedLabel=To open it:%n%n1. Launch DaVinci Resolve (restart it if it was open).%n2. Go to Workspace > Workflow Integrations > davinciClaude.%n3. Sign in, and the guided tour takes it from there.
-fr.FinishedLabel=Pour l'ouvrir :%n%n1. Lancez DaVinci Resolve (redémarrez-le s'il était ouvert).%n2. Allez dans Workspace > Workflow Integrations > davinciClaude.%n3. Connectez-vous, la visite guidée prend le relais.
-de.FinishedLabel=So öffnen Sie es:%n%n1. Starten Sie DaVinci Resolve (neu starten, falls es geöffnet war).%n2. Öffnen Sie Workspace > Workflow Integrations > davinciClaude.%n3. Melden Sie sich an, die geführte Tour übernimmt den Rest.
-es.FinishedLabel=Para abrirlo:%n%n1. Abre DaVinci Resolve (reinícialo si estaba abierto).%n2. Ve a Workspace > Workflow Integrations > davinciClaude.%n3. Inicia sesión y el tour guiado se encarga del resto.
-pt.FinishedLabel=Para abrir:%n%n1. Abra o DaVinci Resolve (reinicie se ele estava aberto).%n2. Vá em Workspace > Workflow Integrations > davinciClaude.%n3. Faça login e o tour guiado cuida do resto.
-ja.FinishedLabel=開き方:%n%n1. DaVinci Resolve を起動します（起動中の場合は再起動）。%n2. Workspace > Workflow Integrations > davinciClaude を選びます。%n3. サインインすると、ガイドツアーが始まります。
-ko.FinishedLabel=여는 방법:%n%n1. DaVinci Resolve를 실행합니다(열려 있었다면 다시 시작).%n2. Workspace > Workflow Integrations > davinciClaude를 선택합니다.%n3. 로그인하면 가이드 투어가 시작됩니다.
+en.FinishedLabel=DaVinci Resolve (free): open DavinciClaude from the Start menu, it shows you the next step.%n%nDaVinci Resolve Studio: restart Resolve, then go to Workspace > Workflow Integrations > davinciClaude.
+fr.FinishedLabel=DaVinci Resolve gratuit : ouvrez DavinciClaude dans le menu Démarrer, il vous montre la suite.%n%nDaVinci Resolve Studio : redémarrez Resolve, puis allez dans Workspace > Workflow Integrations > davinciClaude.
+de.FinishedLabel=DaVinci Resolve (kostenlos): Öffnen Sie DavinciClaude im Startmenü, dort sehen Sie den nächsten Schritt.%n%nDaVinci Resolve Studio: Starten Sie Resolve neu und öffnen Sie dann Workspace > Workflow Integrations > davinciClaude.
+es.FinishedLabel=DaVinci Resolve gratuito: abre DavinciClaude en el menú Inicio, te muestra el siguiente paso.%n%nDaVinci Resolve Studio: reinicia Resolve y ve a Workspace > Workflow Integrations > davinciClaude.
+pt.FinishedLabel=DaVinci Resolve gratuito: abra o DavinciClaude no menu Iniciar, ele mostra o próximo passo.%n%nDaVinci Resolve Studio: reinicie o Resolve e vá em Workspace > Workflow Integrations > davinciClaude.
+ja.FinishedLabel=DaVinci Resolve（無料版）: スタートメニューから DavinciClaude を開くと、次の手順が表示されます。%n%nDaVinci Resolve Studio: Resolve を再起動し、Workspace > Workflow Integrations > davinciClaude を選びます。
+ko.FinishedLabel=DaVinci Resolve(무료): 시작 메뉴에서 DavinciClaude를 열면 다음 단계가 표시됩니다.%n%nDaVinci Resolve Studio: Resolve를 다시 시작한 다음 Workspace > Workflow Integrations > davinciClaude를 선택합니다.
 
 
 [CustomMessages]
+en.OpenApp=Open DavinciClaude (free version of Resolve)
 en.OpenGuide=Open the getting started guide
+fr.OpenApp=Ouvrir DavinciClaude (version gratuite de Resolve)
 fr.OpenGuide=Ouvrir le guide de démarrage
+de.OpenApp=DavinciClaude öffnen (kostenlose Version von Resolve)
 de.OpenGuide=Einstiegsanleitung öffnen
+es.OpenApp=Abrir DavinciClaude (versión gratuita de Resolve)
 es.OpenGuide=Abrir la guía de inicio
+pt.OpenApp=Abrir o DavinciClaude (versão gratuita do Resolve)
 pt.OpenGuide=Abrir o guia de introdução
+ja.OpenApp=DavinciClaude を開く（Resolve 無料版）
 ja.OpenGuide=はじめにガイドを開く
+ko.OpenApp=DavinciClaude 열기(Resolve 무료 버전)
 ko.OpenGuide=시작 가이드 열기
 
 
 [Files]
 Source: "build\pkg_payload\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs
+Source: "build\app\DavinciClaude-win32-x64\*.exe"; DestDir: "{#DesktopApp}"; Flags: ignoreversion {#Signed}
+Source: "build\app\DavinciClaude-win32-x64\*.dll"; DestDir: "{#DesktopApp}"; Flags: ignoreversion {#Signed}
+Source: "build\app\DavinciClaude-win32-x64\*"; Excludes: "\*.exe,\*.dll"; DestDir: "{#DesktopApp}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+
+[Icons]
+Name: "{autoprograms}\{#AppName}"; Filename: "{#DesktopApp}\DavinciClaude.exe"
 
 
 [Run]
+Filename: "{#DesktopApp}\DavinciClaude.exe"; Description: "{cm:OpenApp}"; Flags: postinstall nowait skipifsilent unchecked
 Filename: "{#DocsUrl}"; Description: "{cm:OpenGuide}"; Flags: postinstall shellexec nowait skipifsilent unchecked
+
+
+[UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM DavinciClaude.exe"; Flags: runhidden; RunOnceId: "CloseApp"
+
+
+; Le script que l'application pose dans le menu de Resolve (Workspace > Scripts).
+[UninstallDelete]
+Type: files; Name: "{userappdata}\Blackmagic Design\DaVinci Resolve\Support\Fusion\Scripts\Utility\DavinciClaude.lua"
 
 
 ; NB : dossiers de données volontairement conservés en "DaVinciGPT" : le bundle

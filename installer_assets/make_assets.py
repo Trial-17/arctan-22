@@ -1,9 +1,11 @@
 """Génère les visuels des installeurs (Windows Inno Setup + macOS productbuild).
 
 Usage : python3 installer_assets/make_assets.py
-Sorties : installer_assets/<marque>/ (BMP assistant, ICO, fond Mac en TIFF Retina).
+Sorties : installer_assets/<marque>/ (BMP assistant, ICO, fond Mac en TIFF Retina),
+          installer_assets/davinci/app.icns (icône de l'application Mac).
 Les fichiers générés sont commités : le CI ne relance pas ce script.
 """
+import math
 import os
 import subprocess
 from PIL import Image, ImageDraw, ImageFont
@@ -71,7 +73,38 @@ def mac_background(scale):
     return im
 
 
+def app_icon(size):
+    """Icône de l'application Mac : le logo redessiné, logo.png s'arrêtant à 256 px.
+    Forme et marges de la grille d'Apple (carré de 824 sur 1024), même dessin au centre."""
+    k = 4  # dessiné quatre fois plus grand puis réduit : bords nets
+    s = size * k
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    edge, green = s * 100 / 1024, (30, 253, 161)
+    d.rounded_rectangle((edge, edge, s - edge, s - edge), radius=s * 186 / 1024, fill=green)
+    unit = (s - 2 * edge) / 240  # une unité = un pixel du logo de 256
+    at = lambda x, y: (s / 2 + x * unit, s / 2 + y * unit)
+
+    def frame(angle, sides):
+        """Côtés d'un carré blanc de 104 (trait de 4), tourné de `angle` degrés."""
+        c, n = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        ring = [[at((x * c - y * n) * h, (x * n + y * c) * h) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for h in (54, 50)]
+        for i in sides:
+            j = (i + 1) % 4
+            d.polygon([ring[0][i], ring[0][j], ring[1][j], ring[1][i]], fill="white")
+
+    # Deux côtés passent derrière le carré noir, les six autres devant.
+    frame(30, [0])
+    frame(-30, [3])
+    d.rectangle((*at(-52, -52), *at(52, 52)), fill="black")
+    d.rectangle((*at(-30, -30), *at(30, 30)), fill=green)
+    frame(30, [1, 2, 3])
+    frame(-30, [0, 1, 2])
+    return im.resize((size, size), Image.LANCZOS)
+
+
 def main():
+    app_icon(1024).save(os.path.join(ROOT, "davinci", "app.icns"))
     for key, brand in BRANDS.items():
         out = os.path.join(ROOT, key)
         os.makedirs(out, exist_ok=True)

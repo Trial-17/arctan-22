@@ -13,6 +13,7 @@
     <choices-outline>
         <line choice="default">
             <line choice="com.trial17.davinciclaude"/>
+            <line choice="com.trial17.davinciclaude.app"/>
         </line>
     </choices-outline>
     <choice id="default"/>
@@ -20,4 +21,9 @@
         <pkg-ref id="com.trial17.davinciclaude"/>
     </choice>
     <pkg-ref id="com.trial17.davinciclaude" version="__VERSION__" onConclusion="none">component.pkg</pkg-ref>
+    <!-- L'application, pour Resolve gratuit. Electron demande macOS 12 : avant, le plugin seul s'installe. -->
+    <choice id="com.trial17.davinciclaude.app" visible="false" selected="system.compareVersions(system.version.ProductVersion, '12.0') &gt;= 0">
+        <pkg-ref id="com.trial17.davinciclaude.app"/>
+    </choice>
+    <pkg-ref id="com.trial17.davinciclaude.app" version="__VERSION__" onConclusion="none">app.pkg</pkg-ref>
 </installer-gui-script>

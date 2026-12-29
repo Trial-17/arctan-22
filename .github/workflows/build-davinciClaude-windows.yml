@@ -1,4 +1,5 @@
-# Nom du workflow
+# Installeur Windows DavinciClaude : le plugin (Resolve Studio) et l'application (Resolve gratuit).
+# construire -> essayer sur de vrais Windows -> publier, sur main seulement.
 name: Build davinciClaude Windows Installer
 
 on:
@@ -12,22 +13,36 @@ on:
         default: true
 
 permissions:
-  id-token: write
-  contents: write
+  contents: read
 
 env:
   # Jeton d'écriture sur premierecopilot/premierecopilot (releases publiques pour les IA). Absent : rien n'est copié.
   MIRROR_TOKEN: ${{ secrets.PREMIERECOPILOT_RELEASE_TOKEN }}
-  PRODUCT_VERSION: "2.0" # Changez ici pour passer à la v2.0, etc.
+  PRODUCT_VERSION: "2.1" # Changez ici pour passer à la v2.0, etc.
   STABLE_TAG: "davinciclaude-win-latest"
 
 jobs:
   build-windows-installer:
     runs-on: windows-latest
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build the app
+        run: |
+          npm ci --ignore-scripts --prefix frontend/davinciClaudeApp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node frontend/davinciClaudeApp/build.mjs "${{ env.PRODUCT_VERSION }}.${{ github.run_number }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        shell: pwsh
 
       # Connexion à Azure pour Artifact Signing (OIDC)
       - name: Azure Login
@@ -62,10 +77,49 @@ jobs:
         with:
           name: davinciClaude-Installer-Windows
           path: Output/davinciClaude-Setup.exe
+          compression-level: 0
+
+  test:
+    needs: build-windows-installer
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: davinciClaude-Installer-Windows
+      - name: Installer, ouvrir, mettre à jour, retirer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:STABLE_TAG --repo $env:GITHUB_REPOSITORY --pattern davinciClaude-Setup.exe --dir previous
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node tests/davinci_installer.test.mjs davinciClaude-Setup.exe previous/davinciClaude-Setup.exe
+          $code = $LASTEXITCODE
+          if ($code -ne 0) { Get-Content "$env:TEMP\davinciclaude-setup.log" -Tail 60 -ErrorAction SilentlyContinue }
+          exit $code
+
+  publish:
+    needs: [build-windows-installer, test]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: davinciClaude-Installer-Windows
+          path: Output
 
       - name: Update Latest Release (Lien Stable)
         uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
         with:
           tag_name: ${{ env.STABLE_TAG }}
           name: davinciClaude — Latest Stable (Windows)
@@ -76,7 +130,7 @@ jobs:
 
       - name: Copier sur premierecopilot/premierecopilot (lien public des IA)
         uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish) && env.MIRROR_TOKEN != ''
+        if: env.MIRROR_TOKEN != ''
         with:
           repository: premierecopilot/premierecopilot
           token: ${{ env.MIRROR_TOKEN }}
@@ -88,7 +142,6 @@ jobs:
 
       - name: Create Versioned Release (Historique)
         uses: softprops/action-gh-release@v2
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
         with:
           tag_name: davinciclaude-v${{ env.PRODUCT_VERSION }}.${{ github.run_number }}-win
           name: davinciClaude v${{ env.PRODUCT_VERSION }}.${{ github.run_number }} (Windows)

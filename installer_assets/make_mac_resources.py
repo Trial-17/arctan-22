@@ -118,6 +118,26 @@ T = {
     },
 }
 
+# Resolve : l'application pour la version gratuite, le plugin pour Studio.
+DAVINCI_STEPS = {
+    "en": ["<b>DaVinci Resolve (free)</b>: open <b>DavinciClaude</b> from your Applications folder, it shows you the next step.",
+           "<b>DaVinci Resolve Studio</b>: restart Resolve, then go to <b>{menu}</b>."],
+    "fr": ["<b>DaVinci Resolve gratuit</b> : ouvrez <b>DavinciClaude</b> dans votre dossier Applications, il vous montre la suite.",
+           "<b>DaVinci Resolve Studio</b> : redémarrez Resolve, puis allez dans <b>{menu}</b>."],
+    "de": ["<b>DaVinci Resolve (kostenlos)</b>: Öffnen Sie <b>DavinciClaude</b> im Ordner „Programme“, dort sehen Sie den nächsten Schritt.",
+           "<b>DaVinci Resolve Studio</b>: Starten Sie Resolve neu und öffnen Sie dann <b>{menu}</b>."],
+    "es": ["<b>DaVinci Resolve gratuito</b>: abre <b>DavinciClaude</b> en tu carpeta Aplicaciones, te muestra el siguiente paso.",
+           "<b>DaVinci Resolve Studio</b>: reinicia Resolve y ve a <b>{menu}</b>."],
+    "pt": ["<b>DaVinci Resolve gratuito</b>: abra o <b>DavinciClaude</b> na pasta Aplicativos, ele mostra o próximo passo.",
+           "<b>DaVinci Resolve Studio</b>: reinicie o Resolve e vá em <b>{menu}</b>."],
+    "ja": ["<b>DaVinci Resolve（無料版）</b>：「アプリケーション」フォルダの <b>DavinciClaude</b> を開くと、次の手順が表示されます。",
+           "<b>DaVinci Resolve Studio</b>：Resolve を再起動し、<b>{menu}</b> を選びます。"],
+    "ko": ["<b>DaVinci Resolve(무료)</b>: 응용 프로그램 폴더에서 <b>DavinciClaude</b>를 열면 다음 단계가 표시됩니다.",
+           "<b>DaVinci Resolve Studio</b>: Resolve를 다시 시작한 다음 <b>{menu}</b>를 선택합니다."],
+    "hi": ["<b>DaVinci Resolve (मुफ़्त)</b>: Applications फ़ोल्डर से <b>DavinciClaude</b> खोलें, वह अगला कदम दिखाएगा।",
+           "<b>DaVinci Resolve Studio</b>: Resolve फिर से शुरू करें, फिर <b>{menu}</b> पर जाएँ।"],
+}
+
 DOCS = "https://docs.premierecopilot.com/getting-started/introduction"
 
 CSS = """
@@ -149,10 +169,15 @@ def main():
             out = os.path.join(ROOT, key, "mac", f"{lang}.lproj")
             os.makedirs(out, exist_ok=True)
             welcome = page(lang, f["welcome_title"], f"<p>{f['welcome_body']}</p><p class=\"mute\">{f['close_host']}</p>")
+            if key == "davinci":
+                free, studio = (s.format(**ctx) for s in DAVINCI_STEPS[lang])
+                steps = f"<ul style=\"margin:4px 0 14px;padding-left:20px\"><li>{free}</li><li>{studio}</li></ul><p>{f['step3']}</p>"
+            else:
+                steps = f"<ol><li>{f['step1']}</li><li>{f['step2']}</li><li>{f['step3']}</li></ol>"
             conclusion = page(
                 lang,
                 f["done_title"],
-                f"<p>{f['how']}</p><ol><li>{f['step1']}</li><li>{f['step2']}</li><li>{f['step3']}</li></ol>"
+                f"<p>{f['how']}</p>{steps}"
                 f"<p class=\"mute\">{f['help']}</p>",
             )
             with open(os.path.join(out, "welcome.html"), "w") as fh:
