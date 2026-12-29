@@ -19,7 +19,6 @@ GEIST = os.path.join(ROOT, "fonts/Geist.woff2")
 # Fond uni du thème sombre du site (--color-bg), sans dégradé
 BG = (10, 10, 10)
 FG_SOFT = (163, 163, 163)  # --color-fg-soft
-GREEN = (0, 255, 156)
 
 BRANDS = {
     "premiere": {"name": "PremiereCopilot", "tagline": ["AI Copilot for", "Adobe Premiere Pro"]},
@@ -52,7 +51,6 @@ def wizard_image(brand, scale):
     for line in brand["tagline"]:
         d.text((w / 2, y), line, font=f_tag, fill=FG_SOFT, anchor="mm")
         y += 14 * scale
-    d.rectangle((w * 0.38, h - 18 * scale, w * 0.62, h - 16.5 * scale), fill=GREEN)
     return im
 
 
