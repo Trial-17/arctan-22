@@ -27,7 +27,7 @@ function check(when) {
 }
 
 if (!mac && env.SIGNED) {
-    const signature = run("powershell", ["-NoProfile", "-Command", `(Get-AuthenticodeSignature '${installer}').Status`]).trim();
+    const signature = run("pwsh", ["-NoProfile", "-Command", `(Get-AuthenticodeSignature '${installer}').Status`]).trim();
     assert.equal(signature, "Valid", "signature de l'installeur");
 }
 install();
