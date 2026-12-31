@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>AEclaude</title>
+    <!-- Extension des clients : télécharge le panneau, vérifie sa signature (front/loader/), puis l'affiche.
+         Un déploiement met donc le panneau à jour sans réinstaller. Cette page, elle, ne change qu'avec l'installeur. -->
+    <script src="./lib/nacl.min.js"></script>
+    <script src="./lib/ota-loader.js"></script>
+    <style>
+      body { margin: 0; background: #131313; }
+      #boot { height: 100vh; box-sizing: border-box; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #a8a8a8; font: 13px/1.5 -apple-system, "Segoe UI", sans-serif; text-align: center; }
+      #boot p { margin: 0; max-width: 300px; }
+      #boot i { width: 26px; height: 26px; box-sizing: border-box; border: 2px solid #3a3a3a; border-top-color: #00ff9c; border-radius: 50%; animation: turn 0.9s linear infinite; }
+      #boot button { padding: 7px 14px; border: 1px solid #4a4a4a; border-radius: 6px; background: none; color: #f2f2f2; font: inherit; cursor: pointer; }
+      #boot button:hover { border-color: #00ff9c; }
+      #boot.failed i, #boot:not(.failed) p, #boot:not(.failed) button { display: none; }
+      @keyframes turn { to { transform: rotate(360deg); } }
+    </style>
+  </head>
+  <body>
+    <div id="boot"><i></i><p dir="auto"></p><button type="button"></button></div>
+    <script>
+      (function () {
+        var API = "https://api.premierecopilot.com";
+        // Avant le panneau, pas de traductions : les deux seules phrases de cette page, dans ses 11 langues.
+        var TEXT = {
+          en: ["AEclaude could not load. Check your internet connection, or try again in a few minutes.", "Try again"],
+          fr: ["AEclaude n'a pas pu se charger. Vérifiez votre connexion internet, ou réessayez dans quelques minutes.", "Réessayer"],
+          es: ["No se pudo cargar AEclaude. Comprueba tu conexión a internet o inténtalo de nuevo en unos minutos.", "Reintentar"],
+          pt: ["Não foi possível carregar o AEclaude. Verifique sua conexão com a internet ou tente de novo em alguns minutos.", "Tentar novamente"],
+          de: ["AEclaude konnte nicht geladen werden. Prüfen Sie Ihre Internetverbindung oder versuchen Sie es in ein paar Minuten erneut.", "Erneut versuchen"],
+          it: ["Impossibile caricare AEclaude. Controlla la connessione a internet o riprova tra qualche minuto.", "Riprova"],
+          hi: ["AEclaude लोड नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें, या कुछ मिनट बाद फिर से कोशिश करें।", "फिर से कोशिश करें"],
+          ja: ["AEclaude を読み込めませんでした。インターネット接続を確認するか、数分後にもう一度お試しください。", "再試行"],
+          ko: ["AEclaude를 불러오지 못했습니다. 인터넷 연결을 확인하거나 몇 분 후에 다시 시도하세요.", "다시 시도"],
+          ar: ["تعذّر تحميل AEclaude. تحقّق من اتصالك بالإنترنت، أو أعد المحاولة بعد بضع دقائق.", "إعادة المحاولة"],
+          zh: ["AEclaude 无法加载。请检查网络连接，或几分钟后重试。", "重试"],
+        };
+        var host = {};
+        try { host = JSON.parse(window.__adobe_cep__.getHostEnvironment()); } catch (e) { /* hors After Effects */ }
+        var text = TEXT[String(host.appUILocale || navigator.language || "en").slice(0, 2).toLowerCase()] || TEXT.en;
+        var boot = document.getElementById("boot");
+
+        // Le panneau attend parfois un événement déjà passé : il arrive après l'ouverture de la page.
+        var listen = document.addEventListener;
+        document.addEventListener = function (type, fn, options) {
+          if ((type === "DOMContentLoaded" || type === "load") && typeof fn === "function") fn();
+          else listen.call(document, type, fn, options);
+        };
+
+        /** Sans réseau, rien ne partirait : seules les pannes de notre côté arrivent jusqu'à nous. */
+        function report(message) {
+          fetch(API + "/api/log-error", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+            js_function: "launchApp", feature: "panel_loader", error_type: "PanelLoadError", error_message: message, user_agent: navigator.userAgent,
+            host_env: { host: "aftereffects", host_version: host.appVersion || "", locale: host.appUILocale || "" },
+          }) }).catch(function () {});
+        }
+
+        function add(tag, code, parent) {
+          var node = document.createElement(tag);
+          node.textContent = code;
+          parent.appendChild(node);
+        }
+
+        function open() {
+          boot.className = "";
+          window.PGPTOta.load(API + "/api/snake3", "aftereffects").then(function (bundle) {
+            add("style", bundle.css || "", document.head);
+            document.body.innerHTML = bundle.html;
+            add("script", bundle.js, document.body); // exécuté aussitôt
+          }).catch(function (error) {
+            var message = String((error && error.message) || error);
+            console.error("[AEclaude]", message);
+            report(message);
+            if (!document.body.contains(boot)) { document.body.innerHTML = ""; document.body.appendChild(boot); }
+            boot.children[1].textContent = text[0];
+            boot.children[2].textContent = text[1];
+            boot.className = "failed";
+          });
+        }
+
+        boot.children[2].onclick = open;
+        open();
+      })();
+    </script>
+  </body>
+</html>

@@ -20,11 +20,14 @@ PREMIERE_MENU = {
     "ko": "창 > 확장 > Premiere GPT",
     "hi": "Window > Extensions > Premiere GPT",
 }
+# After Effects : les mêmes menus, avec le nom de notre extension.
+AE_MENU = {k: v.replace("Premiere GPT", "AEclaude") for k, v in PREMIERE_MENU.items()}
 DAVINCI_MENU = "Workspace > Workflow Integrations > davinciClaude"
 
 BRANDS = {
     "premiere": {"name": "PremiereCopilot", "host": "Premiere Pro", "menu": PREMIERE_MENU},
     "davinci": {"name": "DavinciClaude", "host": "DaVinci Resolve", "menu": {k: DAVINCI_MENU for k in PREMIERE_MENU}},
+    "aftereffects": {"name": "AEclaude", "host": "After Effects", "menu": AE_MENU},
 }
 
 T = {
@@ -138,6 +141,18 @@ DAVINCI_STEPS = {
            "<b>DaVinci Resolve Studio</b>: Resolve फिर से शुरू करें, फिर <b>{menu}</b> पर जाएँ।"],
 }
 
+# After Effects : le panneau n'y a pas de visite guidée.
+AE_STEP3 = {
+    "en": "Sign in, and choose a tool.",
+    "fr": "Connectez-vous et choisissez un outil.",
+    "de": "Melden Sie sich an und wählen Sie ein Tool.",
+    "es": "Inicia sesión y elige una herramienta.",
+    "pt": "Faça login e escolha uma ferramenta.",
+    "ja": "サインインして、ツールを選びます。",
+    "ko": "로그인하고 도구를 선택합니다.",
+    "hi": "साइन इन करें और कोई टूल चुनें।",
+}
+
 DOCS = "https://docs.premierecopilot.com/getting-started/introduction"
 
 CSS = """
@@ -166,6 +181,8 @@ def main():
         for lang, t in T.items():
             ctx = {"name": brand["name"], "host": brand["host"], "menu": brand["menu"][lang], "docs": DOCS}
             f = {k: v.format(**ctx) for k, v in t.items()}
+            if key == "aftereffects":
+                f["step3"] = AE_STEP3[lang]
             out = os.path.join(ROOT, key, "mac", f"{lang}.lproj")
             os.makedirs(out, exist_ok=True)
             welcome = page(lang, f["welcome_title"], f"<p>{f['welcome_body']}</p><p class=\"mute\">{f['close_host']}</p>")

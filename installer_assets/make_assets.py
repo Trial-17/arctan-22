@@ -1,6 +1,6 @@
 """Génère les visuels des installeurs (Windows Inno Setup + macOS productbuild).
 
-Usage : python3 installer_assets/make_assets.py
+Usage : python3 installer_assets/make_assets.py [marque]   (sans marque : toutes)
 Sorties : installer_assets/<marque>/ (BMP assistant, ICO, fond Mac en TIFF Retina),
           installer_assets/davinci/app.icns (icône de l'application Mac).
 Les fichiers générés sont commités : le CI ne relance pas ce script.
@@ -8,6 +8,7 @@ Les fichiers générés sont commités : le CI ne relance pas ce script.
 import math
 import os
 import subprocess
+import sys
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +24,7 @@ FG_SOFT = (163, 163, 163)  # --color-fg-soft
 BRANDS = {
     "premiere": {"name": "PremiereCopilot", "tagline": ["AI Copilot for", "Adobe Premiere Pro"]},
     "davinci": {"name": "DavinciClaude", "tagline": ["Claude, native inside", "DaVinci Resolve"]},
+    "aftereffects": {"name": "AEclaude", "tagline": ["Claude, native inside", "After Effects"]},
 }
 
 
@@ -102,8 +104,11 @@ def app_icon(size):
 
 
 def main():
-    app_icon(1024).save(os.path.join(ROOT, "davinci", "app.icns"))
-    for key, brand in BRANDS.items():
+    keys = sys.argv[1:] or list(BRANDS)
+    if "davinci" in keys:
+        app_icon(1024).save(os.path.join(ROOT, "davinci", "app.icns"))
+    for key in keys:
+        brand = BRANDS[key]
         out = os.path.join(ROOT, key)
         os.makedirs(out, exist_ok=True)
         for scale, suffix in ((1, "100"), (1.5, "150"), (2, "200")):

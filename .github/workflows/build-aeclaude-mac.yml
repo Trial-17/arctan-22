@@ -1,0 +1,135 @@
+# Installeur macOS AEclaude, le panneau pour After Effects.
+# construire -> essayer sur de vraies machines -> publier si la case est cochée, sur main seulement.
+# Rien n'est publié sans la case : AEclaude n'est pas encore ouvert. Une fois publié, remplir `installers` dans
+# web/src/lib/brands/aftereffects.ts (dépôt principal), le site rouvre alors ses téléchargements.
+name: Build AEclaude macOS Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publier les releases (laisser décoché pour un essai)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # Jeton d'écriture sur premierecopilot/premierecopilot (releases publiques pour les IA). Absent : rien n'est copié.
+  MIRROR_TOKEN: ${{ secrets.PREMIERECOPILOT_RELEASE_TOKEN }}
+  PRODUCT_VERSION: "1.0"
+  STABLE_TAG: "aeclaude-mac-latest"
+
+jobs:
+  build-macos:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Import and Verify Apple Installer Certificate
+        env:
+          INSTALLER_CERT_P12: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_P12 }}
+          INSTALLER_CERT_PASSWORD: ${{ secrets.APPLE_INSTALLER_CERTIFICATE_PASSWORD }}
+        run: |
+          security create-keychain -p temp build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p temp build.keychain
+          echo "$INSTALLER_CERT_P12" | base64 --decode > installer_cert.p12
+          security import installer_cert.p12 -k build.keychain -P "$INSTALLER_CERT_PASSWORD" -A -T /usr/bin/productsign -T /usr/bin/pkgbuild -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple: -s -k temp build.keychain
+
+          INSTALLER_IDENTITY=$(security find-identity -v build.keychain | grep "Developer ID Installer")
+          if [ -z "$INSTALLER_IDENTITY" ]; then
+            echo "::error::Developer ID Installer certificate not found."
+            exit 1
+          fi
+          echo "✅ Installer certificate found in the keychain."
+
+      - name: Build the installer
+        run: |
+          SIGNING_IDENTITY=$(security find-identity -v build.keychain | grep "Developer ID Installer" | head -n 1 | sed -e 's/.*"\(.*\)"/\1/')
+          ./build_aeclaude_mac.sh "${{ env.PRODUCT_VERSION }}.${{ github.run_number }}" "$SIGNING_IDENTITY"
+          pkgutil --check-signature build/AEclaude-Installer-Mac.pkg
+
+      - name: Notarize and Staple PKG
+        # Bloquant sur main ; sur une branche de test le pkg reste signé mais peut être non notarisé
+        continue-on-error: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          xcrun notarytool store-credentials "notary-profile" \
+            --apple-id "${{ secrets.APPLE_ID }}" \
+            --team-id "${{ secrets.APPLE_TEAM_ID }}" \
+            --password "${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}"
+          xcrun notarytool submit build/AEclaude-Installer-Mac.pkg --keychain-profile "notary-profile" --wait
+          xcrun stapler staple build/AEclaude-Installer-Mac.pkg
+
+      - name: Upload PKG Installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: AEclaude-Installer-Mac
+          path: build/AEclaude-Installer-Mac.pkg
+
+  test:
+    needs: build-macos
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: AEclaude-Installer-Mac
+      - name: Installer, réinstaller, retirer
+        run: |
+          spctl --assess --type install -vv AEclaude-Installer-Mac.pkg || [ "$GITHUB_REF" != refs/heads/main ]
+          node tests/aeclaude_installer.test.mjs AEclaude-Installer-Mac.pkg
+
+  publish:
+    needs: [build-macos, test]
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AEclaude-Installer-Mac
+          path: build
+
+      - name: Update Latest Release (Lien Stable)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.STABLE_TAG }}
+          name: AEclaude, Latest Stable (macOS)
+          files: build/AEclaude-Installer-Mac.pkg
+          make_latest: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Copier sur premierecopilot/premierecopilot (lien public des IA)
+        uses: softprops/action-gh-release@v2
+        if: env.MIRROR_TOKEN != ''
+        with:
+          repository: premierecopilot/premierecopilot
+          token: ${{ env.MIRROR_TOKEN }}
+          tag_name: ${{ env.STABLE_TAG }}
+          name: ${{ env.STABLE_TAG }}
+          files: build/AEclaude-Installer-Mac.pkg
+          make_latest: false
+
+      - name: Create Versioned Release (Historique)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: aeclaude-v${{ env.PRODUCT_VERSION }}.${{ github.run_number }}-mac
+          name: AEclaude v${{ env.PRODUCT_VERSION }}.${{ github.run_number }} (macOS)
+          files: build/AEclaude-Installer-Mac.pkg
+          make_latest: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
